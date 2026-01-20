@@ -1,0 +1,38 @@
+// 部署自動作成機能のパッチ
+// server.tsの一括ユーザー登録APIに適用するコード変更
+
+// 変更箇所: 部署名から部署IDを取得する部分
+// 元のコード（946-955行目付近）:
+/*
+        // 部署名から部署IDを取得
+        const departmentId = departmentMap.get(departmentName);
+        if (!departmentId) {
+          results.push({
+            employeeId,
+            status: 'error',
+            message: `部署が見つかりません: ${departmentName}`
+          });
+          continue;
+        }
+*/
+
+// 新しいコード:
+/*
+        // 部署名から部署IDを取得、存在しない場合は新規作成
+        let departmentId = departmentMap.get(departmentName);
+        if (!departmentId) {
+          // 新しい部署を作成
+          const [insertResult]: [any, any] = await connection.execute(
+            'INSERT INTO departments (name) VALUES (?)',
+            [departmentName]
+          );
+          departmentId = insertResult.insertId;
+          departmentMap.set(departmentName, departmentId);
+          console.log(`新しい部署を作成しました: ${departmentName} (ID: ${departmentId})`);
+        }
+*/
+
+// 適用方法:
+// 1. server.tsの946-955行目付近を探す
+// 2. 上記の「元のコード」を「新しいコード」に置き換える
+// 3. ビルドして動作確認

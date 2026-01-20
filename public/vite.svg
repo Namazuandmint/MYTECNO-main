@@ -1,0 +1,24 @@
+<svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <title>Remote Work Application Icon</title>
+  
+  <!-- アイコンの背景となる円 (オプション) -->
+  <!-- <circle cx="50" cy="50" r="48" fill="#f0f0f0"/> -->
+  
+  <!-- 家のシンボル (在宅勤務) -->
+  <g id="house" fill="none" stroke="#3498db" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 屋根 -->
+    <path d="M 15 50 L 50 20 L 85 50 Z" fill="#3498db"/>
+    <!-- 本体 -->
+    <rect x="20" y="50" width="60" height="35" fill="#ffffff" stroke="#3498db"/>
+    <!-- 窓 (PCの画面に見立てる) -->
+    <rect x="30" y="55" width="40" height="25" fill="#ecf0f1" stroke="#3498db" stroke-width="2"/>
+  </g>
+  
+  <!-- チェックマーク (申請/承認) -->
+  <g id="check" fill="none" stroke="#2ecc71" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 65 30 L 80 45 L 95 15" transform="translate(-5, 5)" />
+  </g>
+  
+  <!-- アイコン全体を囲む円 (オプション) -->
+  <circle cx="50" cy="50" r="48" fill="none" stroke="#34495e" stroke-width="2"/>
+</svg>

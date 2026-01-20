@@ -1,0 +1,136 @@
+});
+
+// 一括ユーザー登録 (管理者専用)
+app.post('/api/admin/users/batch', [authenticateToken, adminOnly], async (req: Request, res: Response) => {
+  let connection;
+  try {
+    const usersToRegister: Array<{
+      employeeId: string;
+      display_name: string;
+      email?: string;
+      password: string;
+      departmentName: string;
+      role: string;
+    }> = req.body.users;
+
+    if (!Array.isArray(usersToRegister) || usersToRegister.length === 0) {
+      return res.status(400).json({ message: 'ユーザーデータが不正です。' });
+    }
+
+    const results: Array<{
+      employeeId: string;
+      status: 'success' | 'error';
+      message: string;
+    }> = [];
+
+    connection = await mysql.createConnection(dbConfig);
+
+    // 部署名からIDへのマッピングを取得
+    const [departmentRows]: [any[], any] = await connection.execute('SELECT id, name FROM departments');
+    const departmentMap = new Map<string, number>();
+    departmentRows.forEach((row: { id: number; name: string }) => {
+      departmentMap.set(row.name, row.id);
+    });
+
+    // 各ユーザーを処理
+    for (const user of usersToRegister) {
+      try {
+        const { employeeId, display_name, email, password, departmentName, role } = user;
+
+        // バリデーション（emailは必須ではない）
+        if (!employeeId || !display_name || !password || !departmentName || !role) {
+          results.push({
+            employeeId: employeeId || '不明',
+            status: 'error',
+            message: '必須項目が不足しています。'
+          });
+          continue;
+        }
+
+        // 役割のバリデーション
+        if (!['社員', '承認者', '管理者'].includes(role)) {
+          results.push({
+            employeeId,
+            status: 'error',
+            message: `無効な役割: ${role}`
+          });
+          continue;
+        }
+
+        // 部署名から部署IDを取得、存在しない場合は新規作成
+        let departmentId = departmentMap.get(departmentName);
+        if (!departmentId) {
+          const [insertResult]: [any, any] = await connection.execute(
+            'INSERT INTO departments (name) VALUES (?)',
+            [departmentName]
+          );
+          departmentId = insertResult.insertId;
+          departmentMap.set(departmentName, departmentId);
+          console.log(`新しい部署を作成しました: ${departmentName} (ID: ${departmentId})`);
+        }
+
+        // 社員番号の重複チェック
+        const [existingEmployeeId]: [any[], any] = await connection.execute(
+          'SELECT id FROM users WHERE employee_id = ?',
+          [employeeId]
+        );
+        if (existingEmployeeId.length > 0) {
+          results.push({
+            employeeId,
+            status: 'error',
+            message: 'この社員番号は既に登録されています。'
+          });
+          continue;
+        }
+
+        // メールアドレスが提供されていない場合、プレースホルダーを生成
+        const finalEmail = email || `${employeeId.toLowerCase()}@placeholder.local`;
+
+        // メールアドレスの重複チェック
+        const [existingEmail]: [any[], any] = await connection.execute(
+          'SELECT id FROM users WHERE email = ?',
+          [finalEmail]
+        );
+        if (existingEmail.length > 0) {
+          results.push({
+            employeeId,
+            status: 'error',
+            message: 'このメールアドレスは既に登録されています。'
+          });
+          continue;
+        }
+
+        // パスワードをハッシュ化
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // ユーザーを挿入
+        await connection.execute(
+          'INSERT INTO users (email, password, role, department_id, employee_id, display_name) VALUES (?, ?, ?, ?, ?, ?)',
+          [finalEmail, hashedPassword, role, departmentId, employeeId, display_name]
+        );
+
+        results.push({
+          employeeId,
+          status: 'success',
+          message: '登録成功'
+        });
+
+      } catch (userError: any) {
+        console.error(`Error registering user ${user.employeeId}:`, userError);
+        results.push({
+          employeeId: user.employeeId || '不明',
+          status: 'error',
+          message: userError.message || 'ユーザー登録中にエラーが発生しました。'
+        });
+      }
+    }
+
+    await connection.end();
+    res.status(200).json({ results });
+
+  } catch (error) {
+    console.error('Batch User Registration API Error:', error);
+    if (connection) await connection.end();
+    res.status(500).json({ message: '一括ユーザー登録に失敗しました。' });
+  }
+});

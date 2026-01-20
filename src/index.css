@@ -1,0 +1,55 @@
+
+:root {
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+
+  /* controllable font-size (default 14px) */
+  --app-font-size: 14px;
+
+  color-scheme: light; /* Light color scheme */
+  color: #213547; /* Light mode text color */
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  font-weight: 500;
+  color: #646cff;
+  text-decoration: inherit;
+}
+a:hover {
+  color: #747bff;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  font-size: var(--app-font-size);
+}
+
+#root {
+  width: 100%;
+}
+
+/* Dark theme applied when documentElement has data-theme="dark" */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-color: #121212;
+  --text-color: #e6eef6;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-color: #ffffff;
+  --text-color: #213547;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+}
+
