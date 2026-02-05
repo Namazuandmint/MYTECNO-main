@@ -234,12 +234,14 @@ function Header({ displayName, departmentName, handleLogout, onToggle }: HeaderP
             fontWeight: 600,
             letterSpacing: '0.3px',
             fontSize: '1.1rem',
+            minWidth: 'fit-content',
+            flexShrink: 0,
           }}
         >
           在宅勤務申請システム
         </Typography>
 
-        <Box sx={{ flexGrow: 1, mx: 2, minWidth: 0 }}>
+        <Box sx={{ flexGrow: 0, mx: 2, minWidth: 0, maxWidth: '100%' }}>
           <TrainStatusTicker items={trainTickerItems} />
         </Box>
         

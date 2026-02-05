@@ -1,5 +1,7 @@
-import { Box, Chip, Typography, Tooltip, Skeleton } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { Box, Chip, Typography, Tooltip, Skeleton, IconButton } from '@mui/material';
+import { useEffect, useState, useRef } from 'react';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import PauseIcon from '@mui/icons-material/Pause';
 
 type TrainStatusLevel = 'normal' | 'delay' | 'suspended';
 
@@ -22,11 +24,13 @@ const JR_LINES = new Set([
   '中央線',
   '埼京線',
   '湘南新宿ライン',
+ '上野東京ライン',
   '高崎線',
   '常磐線',
   '成田線',
   '内房線',
   '外房線',
+  '川越線',
   '京葉線',
 ]);
 
@@ -48,12 +52,12 @@ function getStatusColor(level: TrainStatusLevel) {
 }
 
 export default function TrainStatusBar() {
-  const [trainStatus, setTrainStatus] = useState<{
-    jr: TrainStatusItem[];
-    private: TrainStatusItem[];
-  } | null>(null);
+  const [jrLines, setJrLines] = useState<TrainStatusItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isAutoScrolling, setIsAutoScrolling] = useState(true);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const animationFrameRef = useRef<number>();
 
   useEffect(() => {
     const fetchTrainStatus = async () => {
@@ -70,13 +74,10 @@ export default function TrainStatusBar() {
 
         const data = await response.json();
         if (data?.items && Array.isArray(data.items)) {
-          const jrLines = data.items.filter((item: TrainStatusItem) => 
+          const filteredJrLines = data.items.filter((item: TrainStatusItem) => 
             JR_LINES.has(item.line) || item.line.includes('JR')
           );
-          const privateLines = data.items.filter(
-            (item: TrainStatusItem) => !JR_LINES.has(item.line) && !item.line.includes('JR')
-          );
-          setTrainStatus({ jr: jrLines, private: privateLines });
+          setJrLines(filteredJrLines);
         }
       } catch (err) {
         console.error('運行情報の取得中にエラーが発生しました:', err);
@@ -90,6 +91,60 @@ export default function TrainStatusBar() {
     const interval = setInterval(fetchTrainStatus, 60000); // Update every minute
     return () => clearInterval(interval);
   }, []);
+
+  // Auto-scroll functionality
+  useEffect(() => {
+    if (!isAutoScrolling || !scrollContainerRef.current) {
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+      return;
+    }
+
+    const scrollContainer = scrollContainerRef.current;
+    let scrollPosition = 0;
+    let scrollDirection = 1;
+    const scrollSpeed = 1; // pixels per frame
+
+    const scroll = () => {
+      if (!scrollContainer) return;
+
+      // Calculate total scrollable width
+      const maxScroll = scrollContainer.scrollWidth - scrollContainer.clientWidth;
+      
+      // Update scroll position
+      scrollPosition += scrollSpeed * scrollDirection;
+
+      // Check boundaries and reverse direction
+      if (scrollPosition >= maxScroll) {
+        scrollPosition = maxScroll;
+        scrollDirection = -1;
+      } else if (scrollPosition <= 0) {
+        scrollPosition = 0;
+        scrollDirection = 1;
+      }
+
+      // Apply scroll
+      scrollContainer.scrollLeft = scrollPosition;
+
+      // Continue animation
+      animationFrameRef.current = requestAnimationFrame(scroll);
+    };
+
+    // Start scrolling
+    animationFrameRef.current = requestAnimationFrame(scroll);
+
+    // Cleanup
+    return () => {
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+    };
+  }, [isAutoScrolling, jrLines]); // Re-run when auto-scroll state or data changes
+
+  const toggleAutoScroll = () => {
+    setIsAutoScrolling(!isAutoScrolling);
+  };
 
   const renderStatusChip = (item: TrainStatusItem) => (
     <Tooltip 
@@ -128,66 +183,75 @@ export default function TrainStatusBar() {
   );
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-        <Typography
-          variant="caption"
-          sx={{ color: 'text.secondary', whiteSpace: 'nowrap', flexShrink: 0, fontWeight: 'bold' }}
-        >
-          JR線
-        </Typography>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.75,
-            overflowX: 'auto',
-            minWidth: 0,
-            '&::-webkit-scrollbar': { display: 'none' },
-            msOverflowStyle: 'none',
-            scrollbarWidth: 'none',
-            py: 0.5,
-          }}
-        >
-          {loading ? (
-            renderSkeletons(3)
-          ) : error ? (
-            <Typography variant="caption" color="error">
-              {error}
-            </Typography>
-          ) : (
-            trainStatus?.jr.map(renderStatusChip)
-          )}
-        </Box>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, maxWidth: '90%' }}>
+      <Typography
+        variant="caption"
+        sx={{ color: 'text.secondary', whiteSpace: 'nowrap', flexShrink: 0, fontWeight: 'bold' }}
+      >
+        運行情報
+      </Typography>
+      <Box
+        ref={scrollContainerRef}
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 0.75,
+          overflowX: 'auto',
+          minWidth: 0,
+          scrollBehavior: isAutoScrolling ? 'auto' : 'smooth',
+          '&::-webkit-scrollbar': { 
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: 'rgba(0, 0, 0, 0.1)',
+          },
+          '&::-webkit-scrollbar-thumb': {
+            borderRadius: 2,
+            backgroundColor: 'rgba(0, 0, 0, 0.3)',
+            '&:hover': {
+              backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            },
+          },
+          scrollbarWidth: 'thin',
+          scrollbarColor: 'rgba(0, 0, 0, 0.3) rgba(0, 0, 0, 0.1)',
+          py: 0.5,
+        }}
+        onWheel={(e) => {
+          // Pause auto-scroll when user manually scrolls
+          if (isAutoScrolling && e.deltaX !== 0) {
+            setIsAutoScrolling(false);
+          }
+        }}
+        onMouseEnter={() => {
+          // Optional: Pause on hover
+          if (isAutoScrolling) {
+            setIsAutoScrolling(false);
+          }
+        }}
+      >
+        {loading ? (
+          renderSkeletons(3)
+        ) : error ? (
+          <Typography variant="caption" color="error">
+            {error}
+          </Typography>
+        ) : (
+          jrLines.map(renderStatusChip)
+        )}
       </Box>
-      
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-        <Typography
-          variant="caption"
-          sx={{ color: 'text.secondary', whiteSpace: 'nowrap', flexShrink: 0, fontWeight: 'bold' }}
-        >
-          私鉄
-        </Typography>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.75,
-            overflowX: 'auto',
-            minWidth: 0,
-            '&::-webkit-scrollbar': { display: 'none' },
-            msOverflowStyle: 'none',
-            scrollbarWidth: 'none',
-            py: 0.5,
-          }}
-        >
-          {loading ? (
-            renderSkeletons(3)
-          ) : error ? null : (
-            trainStatus?.private.map(renderStatusChip)
-          )}
-        </Box>
-      </Box>
+      <IconButton
+        size="small"
+        onClick={toggleAutoScroll}
+        sx={{
+          p: 0.5,
+          color: 'text.secondary',
+          '&:hover': {
+            backgroundColor: 'action.hover',
+          },
+        }}
+        title={isAutoScrolling ? '自動スクロールを停止' : '自動スクロールを開始'}
+      >
+        {isAutoScrolling ? <PauseIcon fontSize="small" /> : <PlayArrowIcon fontSize="small" />}
+      </IconButton>
     </Box>
   );
 }
